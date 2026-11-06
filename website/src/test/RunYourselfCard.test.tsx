@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
+import { api } from '../api/client'
 import { screen, fireEvent, act, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderWithProviders } from './helpers'
@@ -150,6 +151,27 @@ describe('RunYourselfCard', () => {
     setTerminalEnabledFlag(false)
     renderWithProviders(<RunYourselfCard code={INSTALL} />)
     expect(screen.getByRole('status').textContent).toBe("Running commands isn't available here, so copy it into the Terminal app on your computer.")
+  })
+
+  it('T37: tells the owner the Terminal is turned off and links to its switch', async () => {
+    vi.spyOn(api, 'viewerOwnerOk').mockResolvedValue(true)
+    onTestFinished(() => vi.mocked(api.viewerOwnerOk).mockRestore())
+    setTerminalEnabledFlag(false)
+    renderWithProviders(<RunYourselfCard code={INSTALL} />)
+    const link = await screen.findByRole('link', { name: 'Open Terminal settings' })
+    expect(link.getAttribute('href')).toContain('dashboard.terminal.enabled')
+    expect(screen.getByRole('status').textContent).toBe('The Terminal is turned off, so copy the command into the Terminal app on your computer. Open Terminal settings')
+  })
+
+  it('T40: a popped-out chat tells the owner the Terminal is off with no link, since that window has no Settings', async () => {
+    vi.spyOn(api, 'viewerOwnerOk').mockResolvedValue(true)
+    onTestFinished(() => vi.mocked(api.viewerOwnerOk).mockRestore())
+    window.history.replaceState(null, '', '/popout/chat/s1')
+    onTestFinished(() => window.history.replaceState(null, '', '/'))
+    setTerminalEnabledFlag(false)
+    renderWithProviders(<RunYourselfCard code={INSTALL} />)
+    expect(await screen.findByText('The Terminal is turned off, so copy the command into the Terminal app on your computer.')).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Open Terminal settings' })).toBeNull()
   })
 
   it('leaves an explicit refusal to the host and keeps Run', () => {
